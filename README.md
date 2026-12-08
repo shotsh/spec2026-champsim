@@ -12,7 +12,7 @@ A lightweight Python tool for analyzing SPEC CPU 2026 ChampSim simulation result
 - The `trace-index.tsv` from the SPEC2026 trace package used for the simulations.
 - Completed single-core ChampSim logs, with one simulation per file.
 
-The trace binaries and ChampSim executable are not needed for analysis. See the [SPEC CPU 2026 ChampSim trace distribution](https://speccpu2026-champsim-traces.lowmpki.com/) for the current package.
+The trace binaries and ChampSim executable are not needed for analysis. See the [SPEC CPU 2026 ChampSim trace distribution](https://speccpu2026-champsim-traces.lowmpki.com/index.html) for the current package.
 
 ## Quick start
 
@@ -145,7 +145,7 @@ With one log directory, each CSV contains `weighted_cycles`, `cpi` and `ipc`. Wi
 | `weighted_cycles`, or `weighted_baseline` and `weighted_variant` | Weighted or geometrically aggregated cycles. |
 | `cpi`, or `baseline_cpi` and `variant_cpi` | Cycles per instruction. |
 | `ipc`, or `baseline_ipc` and `variant_ipc` | Instructions per cycle. |
-| `weighted_ratio` | Speedup: baseline cycles / variant cycles. Larger is faster. |
+| `speedup` | Speedup: baseline cycles / variant cycles. Larger is faster. |
 | `weighted_change_pct` | Performance change: `100 * (speedup - 1)`, in percent. |
 | `cycle_ratio` | Variant cycles / baseline cycles. Smaller is faster. |
 

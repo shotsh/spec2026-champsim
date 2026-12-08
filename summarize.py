@@ -176,6 +176,7 @@ def one_side(row, keys):
 
 
 def write_csv(directory, name, rows):
+    rows = [{'speedup' if key == 'weighted_ratio' else key: value for key, value in row.items()} for row in rows]
     with (directory / name).open('w', newline='') as out:
         writer = csv.DictWriter(out, fieldnames=list(rows[0]))
         writer.writeheader()
