@@ -24,9 +24,15 @@ The example also includes `727.cppcheck_r`. Change `--benchmark` to that name an
 
 ## Analyze your logs
 
-Keep the `trace-index.tsv` supplied with your traces. Put the original configuration's output logs in `logs/original` and the modified configuration's logs in `logs/modified`. Keep their contents and filenames unchanged. Subdirectories are allowed.
+The input is ChampSim's standard output. This assumes your simulation saves it to a file, one single-core run per file, in the same format as the logs in `example/baseline`. Runs that did not finish, such as a time-out or a deadlock, are rejected.
 
-Each log is matched to its weights using the trace path printed in `CPU 0 runs ...`. Include every indexed trace of the selected benchmark in both directories. Logs must contain their printed warmup/measurement settings and single-core completion counters.
+Put the baseline configuration's logs in `logs/original` and the configuration to compare in `logs/modified`, unchanged. Keep the `trace-index.tsv` supplied with your traces. The speedup is that of the second directory over the first. Logs are paired by trace, so the two directories need:
+
+- one log for every indexed trace of the selected benchmark in each directory,
+- no second log of the same trace in the same directory,
+- the same warmup and simulation instruction counts in all logs.
+
+Each log is matched to its weights by the trace path printed in its `CPU 0 runs ...` line, so filenames and subdirectories are free. Every file under each directory is read as text, so do not put binary files such as `.xz` traces or archives there.
 
 ```sh
 SPEC2026_TRACE_DIR="/path/to/spec2026-specrate-champsim-traces-final"   # holds trace-index.tsv
