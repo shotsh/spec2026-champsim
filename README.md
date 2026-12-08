@@ -4,12 +4,12 @@ Read completed single-core ChampSim logs and the trace package's existing weight
 
 ## Quick start
 
-Set `SPEC2026_TRACE_DIR` to the top-level trace directory containing the supplied `trace-index.tsv`.
+Set `SPEC2026_TRACE_DIR` to the root of the SPEC2026 ChampSim trace package. This is the directory that holds `trace-index.tsv` next to one directory per benchmark (`706.stockfish_r/`, `721.gcc_r/`, ...). It is not a single `.xz` trace or a benchmark directory. Only `trace-index.tsv` is read from it.
 
 ```sh
 git clone https://github.com/shotsh/spec2026-champsim.git
 cd spec2026-champsim
-SPEC2026_TRACE_DIR="/path/to/spec2026-traces"
+SPEC2026_TRACE_DIR="/path/to/spec2026-specrate-champsim-traces-final"   # holds trace-index.tsv
 python3 summarize.py example/baseline example/variant \
     --weights "$SPEC2026_TRACE_DIR/trace-index.tsv" \
     --benchmark 721.gcc_r --out example/summary/gcc
@@ -29,7 +29,7 @@ Keep the `trace-index.tsv` supplied with your traces. Put the original configura
 Each log is matched to its weights using the trace path printed in `CPU 0 runs ...`. Include every indexed trace of the selected benchmark in both directories. Logs must contain their printed warmup/measurement settings and single-core completion counters.
 
 ```sh
-SPEC2026_TRACE_DIR="/path/to/spec2026-traces"
+SPEC2026_TRACE_DIR="/path/to/spec2026-specrate-champsim-traces-final"   # holds trace-index.tsv
 python3 summarize.py logs/original logs/modified \
     --weights "$SPEC2026_TRACE_DIR/trace-index.tsv" \
     --benchmark 721.gcc_r --out analysis/gcc
