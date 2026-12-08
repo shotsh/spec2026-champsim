@@ -124,10 +124,10 @@ For example, the following are selected columns from the benchmark-level results
 
 **Two configurations (`example/baseline` and `example/variant`)**
 
-| Benchmark | `baseline_ipc` | `variant_ipc` | `weighted_ratio` |
+| Benchmark | Baseline IPC | Variant IPC | Speedup |
 | --- | ---: | ---: | ---: |
-| `721.gcc_r` | 0.887013 | 0.889752 | 1.003088 |
-| `727.cppcheck_r` | 1.667773 | 1.752602 | 1.050864 |
+| `721.gcc_r` | 0.887013 | 0.889752 | 1.003088x |
+| `727.cppcheck_r` | 1.667773 | 1.752602 | 1.050864x |
 
 In an all-benchmark run with the bundled logs and the full original index, the console reports 26 indexed benchmarks, 2 evaluated benchmarks and 24 not evaluated benchmarks. It prints the names in both groups.
 
