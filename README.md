@@ -90,7 +90,7 @@ python3 summarize.py logs/golden_cove logs/modified \
     --out summary/comparison
 ```
 
-Both commands analyze every indexed benchmark with matching logs. Add `--benchmark 721.gcc_r` to analyze only GCC. A benchmark with no matching logs is omitted; a selected benchmark with missing traces is rejected. When comparing two configurations, every selected benchmark must be complete in both directories.
+Both commands analyze every indexed benchmark with matching logs. Add `--benchmark 721.gcc_r` to analyze only GCC. A benchmark with no matching logs is omitted. A selected benchmark with missing traces is rejected. When comparing two configurations, every selected benchmark must be complete in both directories.
 
 Without `--benchmark`, the console lists the number and names of evaluated and not evaluated benchmarks. The suite geometric mean covers only the evaluated benchmarks. Compare suite results only when they cover the same benchmark set.
 
@@ -145,11 +145,11 @@ With one log directory, each CSV contains `weighted_cycles`, `cpi`, `ipc` and `b
 | `weighted_cycles`, or `weighted_baseline` and `weighted_variant` | Weighted or geometrically aggregated cycles. |
 | `cpi`, or `baseline_cpi` and `variant_cpi` | Cycles per instruction. |
 | `ipc`, or `baseline_ipc` and `variant_ipc` | Instructions per cycle. |
+| `branch_mpki`, or `baseline_branch_mpki` and `variant_branch_mpki` | Branch mispredictions per 1,000 instructions, from the reported ROI statistics. Smaller is better. |
+| `branch_mpki_reduction_pct` | MPKI reduction: `100 * (1 - variant_branch_mpki / baseline_branch_mpki)`. Positive is better. Blank if either MPKI is unavailable or baseline MPKI is zero. |
 | `speedup` | Speedup: baseline cycles / variant cycles. Larger is faster. |
 | `weighted_change_pct` | Performance change: `100 * (speedup - 1)`, in percent. |
 | `cycle_ratio` | Variant cycles / baseline cycles. Smaller is faster. |
-| `branch_mpki`, or `baseline_branch_mpki` and `variant_branch_mpki` | Branch mispredictions per 1,000 instructions, from the reported ROI statistics. |
-| `branch_mpki_reduction_pct` | MPKI reduction: `100 * (1 - variant_branch_mpki / baseline_branch_mpki)`. Positive is better. Blank if either MPKI is unavailable or baseline MPKI is zero. |
 
 `speedup`, `weighted_change_pct`, `cycle_ratio` and `branch_mpki_reduction_pct` are available in comparison mode only.
 
