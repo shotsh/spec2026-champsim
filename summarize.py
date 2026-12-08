@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report weighted IPC/CPI of one configuration, or compare two, from completed ChampSim logs and supplied weights."""
+"""Report weighted IPC, CPI and branch MPKI, or compare two configurations."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
@@ -65,6 +65,25 @@ def package_of(trace, benchmarks):
     return None
 
 
+def read_branch_mpki(text):
+    """Read the printed CPU 0 branch MPKI from the ROI, or return None."""
+    sections = re.split(r'^Region of Interest Statistics[ \t]*$', text, flags=re.MULTILINE)
+    if len(sections) != 2:
+        return None
+    roi = re.split(r'^=== .+ ===[ \t]*$', sections[1], maxsplit=1, flags=re.MULTILINE)[0]
+    lines = re.findall(r'^CPU 0 Branch Prediction Accuracy:[^\n]*$', roi, re.MULTILINE)
+    if len(lines) != 1:
+        return None
+    match = re.search(r'\bMPKI:[ \t]+(\S+)', lines[0])
+    if match is None:
+        return None
+    try:
+        value = float(match.group(1))
+    except ValueError:
+        return None
+    return value if math.isfinite(value) and value >= 0 else None
+
+
 def read_log(path, aliases, benchmarks):
     text = path.read_text()
     traces = re.findall(r'^CPU 0 runs (.+)$', text, re.MULTILINE)
@@ -90,7 +109,7 @@ def read_log(path, aliases, benchmarks):
     cycles, instructions = int(cycles.group('sim_cycles')), int(instructions.group('sim_instructions'))
     if requested <= 0 or instructions < requested or cycles <= 0:
         raise ValueError('Incomplete measurement: {}'.format(path))
-    return selected[0], (warmup, requested), cycles, package_of(traces[0], benchmarks)
+    return selected[0], (warmup, requested), cycles, package_of(traces[0], benchmarks), read_branch_mpki(text)
 
 
 def read_results(directories, rows, benchmarks):
@@ -118,10 +137,12 @@ def read_results(directories, rows, benchmarks):
         if record[0] is None:
             other_packages |= record[1]
             continue
-        key, window, cycles, package = record
+        key, window, cycles, package, mpki = record
         if key in sides[side]:
             raise ValueError('Duplicate log for {}: {}'.format(key, path))
-        sides[side][key] = (window, cycles, package)
+        if mpki is None:
+            print('Warning: missing or invalid CPU 0 ROI branch MPKI in {}'.format(path), file=sys.stderr)
+        sides[side][key] = (window, cycles, package, mpki)
     return sides, other_packages
 
 
@@ -168,10 +189,43 @@ def suite_row(benchmarks, n_indexed, instructions):
     return row
 
 
+def complete_mean(values):
+    """Equal-weight mean, undefined if any required value is unavailable."""
+    if not values or any(value is None for value in values):
+        return None
+    return math.fsum(values) / len(values)
+
+
+def add_branch_stats(inputs, benchmarks, suite, sides, rows):
+    """Weight SimPoint MPKI within inputs, then average inputs and benchmarks."""
+    groups = {}
+    for row in rows:
+        groups.setdefault(identity(row)[:2], []).append((identity(row), float(row['weight'])))
+    for prefix, results in (('baseline', sides[0]), ('variant', sides[-1])):
+        column = prefix + '_branch_mpki'
+        by_benchmark = {}
+        for row in inputs:
+            group = groups[(row['benchmark'], row['input'])]
+            pairs = [(weight, results[key][3]) for key, weight in group]
+            value = None
+            if all(mpki is not None for _, mpki in pairs):
+                value = math.fsum(weight * mpki for weight, mpki in pairs) / math.fsum(weight for weight, _ in pairs)
+            row[column] = value
+            by_benchmark.setdefault(row['benchmark'], []).append(value)
+        for row in benchmarks:
+            row[column] = complete_mean(by_benchmark[row['benchmark']])
+        suite[column] = complete_mean([row[column] for row in benchmarks])
+    for row in inputs + benchmarks + [suite]:
+        baseline, variant = row['baseline_branch_mpki'], row['variant_branch_mpki']
+        row['branch_mpki_reduction_pct'] = (100 * (1 - variant / baseline)
+                                            if baseline is not None and baseline > 0 and variant is not None else None)
+
+
 def one_side(row, keys):
     """Keep the baseline side of a self-paired row under one-configuration column names."""
     single = {key: row[key] for key in keys}
-    single.update(weighted_cycles=row['weighted_baseline'], cpi=row['baseline_cpi'], ipc=row['baseline_ipc'])
+    single.update(weighted_cycles=row['weighted_baseline'], cpi=row['baseline_cpi'], ipc=row['baseline_ipc'],
+                  branch_mpki=row['baseline_branch_mpki'])
     return single
 
 
@@ -234,6 +288,7 @@ def main():
     for row in benchmarks:
         add_rates(row, instructions)
     suite = suite_row(benchmarks, len(indexed), instructions)
+    add_branch_stats(inputs, benchmarks, suite, sides, rows)
     compare = len(args.logs) == 2
     if not compare:
         inputs = [one_side(row, ['benchmark', 'input', 'n_slices_used', 'n_slices_in_weights', 'weight_coverage'])

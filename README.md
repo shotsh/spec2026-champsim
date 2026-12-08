@@ -2,8 +2,8 @@
 
 A lightweight Python tool for analyzing SPEC CPU 2026 ChampSim simulation results using the SimPoint weights supplied with the trace package.
 
-- **One configuration:** weighted IPC and CPI.
-- **Two configurations:** weighted IPC and CPI for both configurations, plus speedup and cycle ratio.
+- **One configuration:** weighted IPC, CPI and branch MPKI.
+- **Two configurations:** IPC, CPI and branch MPKI for both configurations, plus speedup, cycle ratio and branch MPKI reduction.
 - Results at the input, benchmark and benchmark-suite levels.
 
 ## Requirements
@@ -28,7 +28,7 @@ SPEC2026_TRACE_DIR="/path/to/spec2026-specrate-champsim-traces-final"
 
 Set `SPEC2026_TRACE_DIR` to the root of the trace package, where `trace-index.tsv` and the benchmark directories (e.g., `721.gcc_r/`) are located. Only the index file is read.
 
-### Example 1: One configuration (IPC and CPI)
+### Example 1: One configuration (IPC, CPI and branch MPKI)
 
 ```sh
 python3 summarize.py example/baseline \
@@ -36,9 +36,9 @@ python3 summarize.py example/baseline \
     --benchmark 721.gcc_r --out example/summary/single
 ```
 
-Expected benchmark IPC: approximately **0.887013**.
+Expected benchmark IPC: approximately **0.887013**. The branch MPKI in `benchmarks.csv` is approximately **8.661597**.
 
-### Example 2: Two configurations (IPC, CPI and speedup)
+### Example 2: Two configurations (IPC, CPI, branch MPKI and speedup)
 
 ```sh
 python3 summarize.py example/baseline example/variant \
@@ -74,7 +74,7 @@ Use the index from the same trace package as the simulations. For new runs, use 
 SPEC2026_TRACE_DIR="/path/to/spec2026-specrate-champsim-traces"
 ```
 
-### One configuration: IPC and CPI
+### One configuration: IPC, CPI and branch MPKI
 
 ```sh
 python3 summarize.py logs/golden_cove \
@@ -82,7 +82,7 @@ python3 summarize.py logs/golden_cove \
     --out summary/golden_cove
 ```
 
-### Two configurations: IPC, CPI and speedup
+### Two configurations: IPC, CPI, branch MPKI and speedup
 
 ```sh
 python3 summarize.py logs/golden_cove logs/modified \
@@ -98,7 +98,7 @@ Without `--benchmark`, the console lists the number and names of evaluated and n
 
 | Argument | Meaning |
 | --- | --- |
-| `LOG_DIR [LOG_DIR]` | One log directory for IPC/CPI, or two for comparison (baseline first). |
+| `LOG_DIR [LOG_DIR]` | One log directory for IPC/CPI and branch MPKI, or two for comparison (baseline first). |
 | `--weights FILE` | Required. The original `trace-index.tsv` for the simulations. |
 | `--benchmark NAME` | Optional. One benchmark from the index. Default: every benchmark with matching logs. |
 | `--out DIRECTORY` | Optional. Default: `summary/<benchmark>`, or `summary/all` without `--benchmark`. |
@@ -117,23 +117,23 @@ For example, the following are selected columns from the benchmark-level results
 
 **One configuration (`example/baseline`)**
 
-| Benchmark | `ipc` | `cpi` |
-| --- | ---: | ---: |
-| `721.gcc_r` | 0.887013 | 1.127379 |
-| `727.cppcheck_r` | 1.667773 | 0.599602 |
+| Benchmark | IPC | CPI | Branch MPKI |
+| --- | ---: | ---: | ---: |
+| `721.gcc_r` | 0.887013 | 1.127379 | 8.661597 |
+| `727.cppcheck_r` | 1.667773 | 0.599602 | 1.571052 |
 
 **Two configurations (`example/baseline` and `example/variant`)**
 
-| Benchmark | Baseline IPC | Variant IPC | Speedup |
-| --- | ---: | ---: | ---: |
-| `721.gcc_r` | 0.887013 | 0.889752 | 1.003088x |
-| `727.cppcheck_r` | 1.667773 | 1.752602 | 1.050864x |
+| Benchmark | Baseline IPC | Variant IPC | Speedup | Baseline Branch MPKI | Variant Branch MPKI | MPKI Reduction |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `721.gcc_r` | 0.887013 | 0.889752 | 1.003088x | 8.661597 | 8.661597 | 0.00% |
+| `727.cppcheck_r` | 1.667773 | 1.752602 | 1.050864x | 1.571052 | 1.571052 | 0.00% |
 
 In an all-benchmark run with the bundled logs and the full original index, the console reports 26 indexed benchmarks, 2 evaluated benchmarks and 24 not evaluated benchmarks. It prints the names in both groups.
 
 ### CSV columns
 
-With one log directory, each CSV contains `weighted_cycles`, `cpi` and `ipc`. With two, `baseline_*` refers to the first directory and `variant_*` to the second.
+With one log directory, each CSV contains `weighted_cycles`, `cpi`, `ipc` and `branch_mpki`. With two, `baseline_*` refers to the first directory and `variant_*` to the second.
 
 | Columns | Meaning |
 | --- | --- |
@@ -148,8 +148,10 @@ With one log directory, each CSV contains `weighted_cycles`, `cpi` and `ipc`. Wi
 | `speedup` | Speedup: baseline cycles / variant cycles. Larger is faster. |
 | `weighted_change_pct` | Performance change: `100 * (speedup - 1)`, in percent. |
 | `cycle_ratio` | Variant cycles / baseline cycles. Smaller is faster. |
+| `branch_mpki`, or `baseline_branch_mpki` and `variant_branch_mpki` | Branch mispredictions per 1,000 instructions, from the reported ROI statistics. |
+| `branch_mpki_reduction_pct` | MPKI reduction: `100 * (1 - variant_branch_mpki / baseline_branch_mpki)`. Positive is better. Blank if either MPKI is unavailable or baseline MPKI is zero. |
 
-The last three columns are available in comparison mode only.
+`speedup`, `weighted_change_pct`, `cycle_ratio` and `branch_mpki_reduction_pct` are available in comparison mode only.
 
 ## Log requirements and validation
 
@@ -167,9 +169,13 @@ Number of CPUs: 1
 Simulation complete CPU 0 instructions: 500000000 cycles: 964424425 ...
 ChampSim completed all CPUs
 CPU 0 runs <trace path>
+
+Region of Interest Statistics
+
+CPU 0 Branch Prediction Accuracy: 99.74% MPKI: 0.07087 Average ROB Occupancy at Mispredict: 235.2
 ```
 
-The lines can appear anywhere in the log. Progress messages and cache/DRAM statistics can remain. Missing, incomplete, duplicate or inconsistent selected logs, including timed-out and deadlocked runs, stop calculation.
+The lines can appear anywhere in the log. Progress messages and cache/DRAM statistics can remain. Missing, incomplete, duplicate or inconsistent selected logs, including timed-out and deadlocked runs, stop calculation. The CPU 0 ROI branch MPKI is optional. If it is absent, invalid or ambiguous, the tool warns and leaves affected MPKI and reduction cells blank, while retaining IPC, CPI and speedup. A zero MPKI is valid.
 
 ### Trace package check
 
@@ -180,3 +186,5 @@ When the trace path identifies its package directory, the tool checks that the p
 Within each input, SimPoint cycles are averaged using the supplied weights, normalized by their sum. CPI is the resulting weighted cycle count divided by the requested simulation instruction count. IPC is its reciprocal. The requested instruction count is used even if the completed count slightly exceeds it.
 
 Benchmark values are geometric means across inputs, and suite values are geometric means across evaluated benchmarks. Benchmark and suite IPC therefore represent geometric means of IPC values, not total instructions divided by total cycles. For two configurations, the variant-to-baseline IPC ratio equals the speedup. Cycle ratios represent execution-time ratios at equal clock frequencies.
+
+Branch MPKI uses the printed CPU 0 ROI value (including target mispredictions counted by ChampSim). Within each input, take the arithmetic mean of the SimPoint MPKIs weighted by their supplied weights and normalized by the weight sum. At benchmark level, take the arithmetic mean across its inputs. At suite level, take the arithmetic mean across the evaluated benchmarks. Each input within a benchmark and each benchmark within the suite has equal weight. This is not weighted by the full program instruction counts. MPKI is based on the rounded text-log rates, so its aggregate is approximate and may differ slightly from a calculation using raw counters. If a required MPKI is unavailable, do not drop it or renormalize the remaining observations. Leave the affected side's aggregate blank at that level and above. Calculate MPKI reduction from the aggregate MPKIs at each level, not by averaging individual reduction percentages. Branch prediction accuracy is not aggregated because the standard text log does not supply the required exact branch counts.
